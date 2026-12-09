@@ -1,23 +1,19 @@
 <template>
-  <div class="animate-pulse z-800">
-    <table class="w-full text-sm border">
-      <thead class="bg-gray-100">
-        <tr>
-          <th v-for="n in columns" :key="n" class="border border-gray-200  p-2">
-            <div class="h-4 bg-gray-300 rounded w-3/4 mx-auto"></div>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="i in rows" :key="i" class="hover:bg-gray-50 text-center">
-          <td v-for="j in columns" :key="j" class="border border-gray-200 p-2">
-            <div class="h-4 bg-gray-200 rounded w-full"></div>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+  <div class="animate-pulse divide-y divide-line" aria-busy="true" aria-label="Memuat data">
+    <div class="flex gap-6 bg-chalk/60 px-5 py-3">
+      <div v-for="n in columns" :key="n" class="h-3 flex-1 rounded bg-line"></div>
+    </div>
+    <div v-for="i in rows" :key="i" class="flex gap-6 px-5 py-4">
+      <div
+        v-for="j in columns"
+        :key="j"
+        class="h-3.5 flex-1 rounded bg-chalk"
+        :style="{ maxWidth: j === 1 ? '2rem' : undefined }"
+      ></div>
+    </div>
   </div>
 </template>
+
 <script setup lang="ts">
-  defineProps<{ columns: number, rows: number }>()
+defineProps<{ columns: number; rows: number }>()
 </script>

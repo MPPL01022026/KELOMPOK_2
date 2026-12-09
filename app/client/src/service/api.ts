@@ -5,8 +5,9 @@ import router from '@/router'
 // 🔥 SETUP AXIOS INSTANCE
 // ============================
 const api = axios.create({
-  baseURL: 'http://localhost:3001', // backend kamu
-  timeout: 10000,
+  // Alamat backend: diisi lewat VITE_API_URL (.env / dashboard Vercel)
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001',
+  timeout: 70000, // backend gratis di Render bisa butuh ~1 menit untuk bangun
 })
 
 // ============================

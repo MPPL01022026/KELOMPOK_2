@@ -1,0 +1,6 @@
+// Supaya sequelize-cli (migrate & seed) memakai config.js yang membaca .env
+const path = require("path");
+
+module.exports = {
+  config: path.resolve("config", "config.js"),
+};

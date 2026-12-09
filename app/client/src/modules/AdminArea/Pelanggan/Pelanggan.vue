@@ -1,56 +1,75 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h2 class="text-lg font-bold text-slate-900">Data Pelanggan</h2>
-        <p class="text-sm text-slate-500">Input dan lihat data pelanggan penyewaan.</p>
-      </div>
-    </div>
-
+  <div>
     <BaseTable
       :columns="columns"
       :data="paginatedPelanggan"
       :loading="loading"
       row-key="id_pelanggan"
-      search-placeholder="Cari nama, HP, atau identitas"
+      search-placeholder="Cari nama, nomor HP, atau identitas"
       :show-actions="false"
-      add-label="Tambah Pelanggan"
+      add-label="Tambah pelanggan"
+      empty-title="Belum ada pelanggan"
+      empty-text="Pelanggan perlu dicatat dulu sebelum bisa menyewa sepeda."
       :pagination="pagination"
-      @add="showForm = true"
+      @add="openAdd"
       @search="fetchPelanggan"
       @page-change="setPage"
     >
+      <template #cell-nama="{ row }">
+        <div class="flex items-center gap-3">
+          <span
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-chalk text-xs font-semibold text-ink-soft"
+            aria-hidden="true"
+          >
+            {{ initials(row.nama) }}
+          </span>
+          <span class="font-medium">{{ row.nama }}</span>
+        </div>
+      </template>
+      <template #cell-no_hp="{ value }">
+        <span :class="value ? 'tabular-nums' : 'text-ink-mute'">{{ value || '-' }}</span>
+      </template>
+      <template #cell-alamat="{ value }">
+        <span class="line-clamp-1 max-w-xs" :class="value ? 'text-ink-soft' : 'text-ink-mute'" :title="value">
+          {{ value || '-' }}
+        </span>
+      </template>
+      <template #cell-no_identitas="{ value }">
+        <span :class="value ? 'tabular-nums' : 'text-ink-mute'">{{ value || '-' }}</span>
+      </template>
     </BaseTable>
 
-    <Transition name="modal">
-      <div v-if="showForm" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-900/5">
-          <h3 class="text-lg font-bold text-slate-900">Tambah Pelanggan</h3>
-          <form @submit.prevent="saveForm" class="mt-4 space-y-4">
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-slate-700">Nama</label>
-              <input v-model="form.nama" placeholder="Nama lengkap" class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm" />
-            </div>
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-slate-700">No HP</label>
-              <input v-model="form.no_hp" placeholder="08xxxxxxxxxx" class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm" />
-            </div>
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-slate-700">Alamat</label>
-              <textarea v-model="form.alamat" rows="2" placeholder="Alamat pelanggan" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"></textarea>
-            </div>
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-slate-700">No Identitas</label>
-              <input v-model="form.no_identitas" placeholder="KTP/SIM" class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm" />
-            </div>
-            <div class="flex justify-end gap-2 pt-2">
-              <BaseButton variant="secondary" size="sm" @click="showForm = false">Batal</BaseButton>
-              <BaseButton type="submit" size="sm">Simpan</BaseButton>
-            </div>
-          </form>
+    <Dialog
+      :show="showForm"
+      title="Tambah pelanggan"
+      description="Hanya nama yang wajib diisi."
+      @close="showForm = false"
+    >
+      <form class="space-y-4" @submit.prevent="saveForm">
+        <div>
+          <label for="p-nama" class="field-label">Nama lengkap</label>
+          <input id="p-nama" v-model="form.nama" class="field-input" autocomplete="off" />
         </div>
-      </div>
-    </Transition>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label for="p-hp" class="field-label">Nomor HP</label>
+            <input id="p-hp" v-model="form.no_hp" inputmode="tel" placeholder="08xx" class="field-input" />
+          </div>
+          <div>
+            <label for="p-id" class="field-label">Nomor KTP atau SIM</label>
+            <input id="p-id" v-model="form.no_identitas" class="field-input" />
+          </div>
+        </div>
+        <div>
+          <label for="p-alamat" class="field-label">Alamat</label>
+          <textarea id="p-alamat" v-model="form.alamat" rows="2" class="field-input"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <BaseButton variant="secondary" @click="showForm = false">Batal</BaseButton>
+          <BaseButton type="submit" :loading="saving">Simpan pelanggan</BaseButton>
+        </div>
+      </form>
+    </Dialog>
 
     <Notification
       :show-notification="showNotification"
@@ -65,32 +84,42 @@
 import { onMounted, ref } from 'vue'
 import BaseButton from '@/components/Button/BaseButton.vue'
 import BaseTable, { type TableColumn } from '@/components/Table/BaseTable.vue'
+import Dialog from '@/components/Modal/Dialog.vue'
 import Notification from '@/components/Modal/Notification.vue'
 import { useClientPagination } from '@/composables/useClientPagination'
 import { useNotification } from '@/composables/useNotification'
 import { createPelanggan, getPelanggan } from '@/service/hazza'
 
-
 const pelanggan = ref<any[]>([])
 const loading = ref(false)
+const saving = ref(false)
 const search = ref('')
 const columns: TableColumn[] = [
   { key: 'nama', label: 'Nama' },
-  { key: 'no_hp', label: 'No HP' },
+  { key: 'no_hp', label: 'Nomor HP' },
   { key: 'alamat', label: 'Alamat' },
-  { key: 'no_identitas', label: 'No Identitas' },
+  { key: 'no_identitas', label: 'KTP/SIM' },
 ]
 const { pagination, paginatedData: paginatedPelanggan, setPage } = useClientPagination(pelanggan)
 const showForm = ref(false)
-const form = ref({ nama: '', no_hp: '', alamat: '', no_identitas: '' })
+const emptyForm = () => ({ nama: '', no_hp: '', alamat: '', no_identitas: '' })
+const form = ref(emptyForm())
 
-const {
-  showNotification,
-  notificationType,
-  notificationMessage,
-  displayNotification,
-  hideNotification,
-} = useNotification()
+const { showNotification, notificationType, notificationMessage, displayNotification, hideNotification } =
+  useNotification()
+
+const initials = (nama = '') =>
+  nama
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((s) => s[0]?.toUpperCase())
+    .join('')
+
+const openAdd = () => {
+  form.value = emptyForm()
+  showForm.value = true
+}
 
 const fetchPelanggan = async (query = search.value) => {
   search.value = query
@@ -99,7 +128,7 @@ const fetchPelanggan = async (query = search.value) => {
     const res = await getPelanggan({ search: query || undefined })
     pelanggan.value = res.data || []
   } catch (e: any) {
-    displayNotification(e.response?.data?.message || 'Gagal memuat data pelanggan', 'error')
+    displayNotification(e.response?.data?.message || 'Data pelanggan gagal dimuat', 'error')
   } finally {
     loading.value = false
   }
@@ -107,18 +136,21 @@ const fetchPelanggan = async (query = search.value) => {
 
 const saveForm = async () => {
   if (!form.value.nama) {
-    displayNotification('Nama pelanggan wajib diisi', 'error')
+    displayNotification('Isi nama pelanggan terlebih dulu', 'error')
     return
   }
 
+  saving.value = true
   try {
     await createPelanggan(form.value)
     showForm.value = false
-    form.value = { nama: '', no_hp: '', alamat: '', no_identitas: '' }
+    form.value = emptyForm()
     await fetchPelanggan()
-    displayNotification('Pelanggan berhasil ditambahkan', 'success')
+    displayNotification('Pelanggan disimpan', 'success')
   } catch (e: any) {
-    displayNotification(e.response?.data?.message || 'Gagal menyimpan data pelanggan', 'error')
+    displayNotification(e.response?.data?.message || 'Data pelanggan gagal disimpan', 'error')
+  } finally {
+    saving.value = false
   }
 }
 

@@ -1,114 +1,98 @@
 <template>
-  <div class="space-y-4">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <h2 class="text-lg font-bold text-slate-900">Daftar Sepeda</h2>
-        <p class="text-sm text-slate-500">Kelola armada sepeda Hazza Bike.</p>
-      </div>
-    </div>
-
+  <div>
     <BaseTable
       :columns="columns"
       :data="paginatedBikes"
       :loading="loading"
       row-key="id_sepeda"
-      add-label="Tambah Sepeda"
-      search-placeholder="Cari nama atau jenis sepeda"
+      add-label="Tambah sepeda"
+      search-placeholder="Cari ID, nama, atau jenis"
+      empty-title="Belum ada sepeda"
+      empty-text="Tambahkan sepeda pertama agar bisa mulai dicatat penyewaannya."
       :pagination="pagination"
       @add="openAdd"
       @search="fetchBikes"
       @page-change="setPage"
     >
+      <template #cell-nama_sepeda="{ row }">
+        <p class="font-medium">{{ row.nama_sepeda }}</p>
+        <p class="text-xs text-ink-mute tabular-nums">{{ row.id_sepeda }}</p>
+      </template>
+      <template #cell-jenis="{ value }">
+        <span :class="value ? '' : 'text-ink-mute'">{{ value || '-' }}</span>
+      </template>
       <template #cell-status="{ row }">
-        <div class="relative w-40">
-          <select
-            :value="row.status"
-            :aria-label="`Status sepeda ${row.id_sepeda}`"
-            @change="changeStatus(row, $event)"
-            class="admin-select"
-          >
-            <option v-for="status in statusOptions" :key="status" :value="status">{{ status }}</option>
-          </select>
-          <ChevronDown class="admin-select-icon" />
-        </div>
+        <select
+          :value="row.status"
+          :aria-label="`Status sepeda ${row.id_sepeda}`"
+          :class="['pill-select', tone[row.status]]"
+          @change="changeStatus(row, $event)"
+        >
+          <option v-for="status in statusOptions" :key="status" :value="status">{{ status }}</option>
+        </select>
       </template>
       <template #cell-kondisi="{ row }">
-        <div class="relative w-44">
-          <select
-            :value="row.kondisi"
-            :aria-label="`Kondisi sepeda ${row.id_sepeda}`"
-            @change="changeKondisi(row, $event)"
-            class="admin-select"
-          >
-            <option v-for="kondisi in kondisiOptions" :key="kondisi" :value="kondisi">{{ kondisi }}</option>
-          </select>
-          <ChevronDown class="admin-select-icon" />
-        </div>
+        <select
+          :value="row.kondisi"
+          :aria-label="`Kondisi sepeda ${row.id_sepeda}`"
+          :class="['pill-select', tone[row.kondisi]]"
+          @change="changeKondisi(row, $event)"
+        >
+          <option v-for="kondisi in kondisiOptions" :key="kondisi" :value="kondisi">{{ kondisi }}</option>
+        </select>
       </template>
       <template #row-actions="{ row }">
         <button
           type="button"
+          class="rounded-md px-2.5 py-1.5 text-sm text-ink-soft hover:bg-chalk hover:text-ink"
+          :aria-label="`Ubah sepeda ${row.id_sepeda}`"
           @click="openEdit(row)"
-          class="action-icon action-icon-edit"
-          title="Edit sepeda"
-          :aria-label="`Edit sepeda ${row.id_sepeda}`"
         >
-          <Pencil class="h-4 w-4" />
+          Ubah
         </button>
         <button
           type="button"
-          @click="remove(row)"
-          class="action-icon action-icon-delete"
-          title="Hapus sepeda"
+          class="rounded-md px-2.5 py-1.5 text-sm text-stop hover:bg-stop-bg"
           :aria-label="`Hapus sepeda ${row.id_sepeda}`"
+          @click="remove(row)"
         >
-          <Trash2 class="h-4 w-4" />
+          Hapus
         </button>
       </template>
     </BaseTable>
 
-    <Transition name="modal">
-      <div v-if="showForm" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
-        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-900/5">
-          <h3 class="text-lg font-bold text-slate-900">{{ editing ? 'Edit Sepeda' : 'Tambah Sepeda' }}</h3>
-          <form @submit.prevent="saveForm" class="mt-4 space-y-4">
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-slate-700">ID Sepeda</label>
-              <input
-                v-model="form.id_sepeda"
-                :disabled="!!editing"
-                placeholder="Contoh: HZB-001"
-                class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm disabled:bg-slate-100"
-              />
-            </div>
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-slate-700">Nama Sepeda</label>
-              <input
-                v-model="form.nama_sepeda"
-                placeholder="Contoh: Seli Urban Fold"
-                class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"
-              />
-            </div>
-            <div>
-              <label class="mb-1.5 block text-sm font-medium text-slate-700">Jenis</label>
-              <input
-                v-model="form.jenis"
-                placeholder="Contoh: Sepeda Lipat"
-                class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"
-              />
-            </div>
-            <div class="flex justify-end gap-2 pt-2">
-              <BaseButton variant="secondary" size="sm" @click="showForm = false">Batal</BaseButton>
-              <BaseButton type="submit" size="sm">Simpan</BaseButton>
-            </div>
-          </form>
+    <Dialog
+      :show="showForm"
+      :title="editing ? 'Ubah sepeda' : 'Tambah sepeda'"
+      :description="editing ? `ID ${editing.id_sepeda}` : 'Sepeda baru otomatis berstatus Tersedia dan kondisi Baik.'"
+      @close="showForm = false"
+    >
+      <form class="space-y-4" @submit.prevent="saveForm">
+        <div v-if="!editing">
+          <label for="f-id" class="field-label">ID sepeda</label>
+          <input id="f-id" v-model="form.id_sepeda" placeholder="HZB-001" class="field-input" />
+          <p class="field-hint">Tidak bisa diubah setelah disimpan.</p>
         </div>
-      </div>
-    </Transition>
+        <div>
+          <label for="f-nama" class="field-label">Nama sepeda</label>
+          <input id="f-nama" v-model="form.nama_sepeda" placeholder="Seli Urban Fold" class="field-input" />
+        </div>
+        <div>
+          <label for="f-jenis" class="field-label">Jenis</label>
+          <input id="f-jenis" v-model="form.jenis" placeholder="Sepeda lipat" class="field-input" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <BaseButton variant="secondary" @click="showForm = false">Batal</BaseButton>
+          <BaseButton type="submit" :loading="saving">
+            {{ editing ? 'Simpan perubahan' : 'Tambah sepeda' }}
+          </BaseButton>
+        </div>
+      </form>
+    </Dialog>
 
     <Confirmation :show-confirm-dialog="showConfirmDialog" :confirm-title="confirmTitle" :confirm-message="confirmMessage">
-      <BaseButton variant="secondary" size="sm" @click="cancel">Tidak</BaseButton>
-      <BaseButton variant="danger" size="sm" @click="confirm">Ya</BaseButton>
+      <BaseButton variant="secondary" size="sm" @click="cancel">Batal</BaseButton>
+      <BaseButton variant="danger" size="sm" @click="confirm">Hapus sepeda</BaseButton>
     </Confirmation>
 
     <Notification
@@ -122,10 +106,10 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { ChevronDown, Pencil, Trash2 } from 'lucide-vue-next'
 import BaseButton from '@/components/Button/BaseButton.vue'
 import BaseTable, { type TableColumn } from '@/components/Table/BaseTable.vue'
 import Confirmation from '@/components/Modal/Confirmation.vue'
+import Dialog from '@/components/Modal/Dialog.vue'
 import Notification from '@/components/Modal/Notification.vue'
 import { useConfirmation } from '@/composables/useConfirmation'
 import { useClientPagination } from '@/composables/useClientPagination'
@@ -141,9 +125,10 @@ import {
 
 const bikes = ref<any[]>([])
 const loading = ref(false)
+const saving = ref(false)
 const search = ref('')
 const columns: TableColumn[] = [
-  { key: 'nama_sepeda', label: 'Nama Sepeda' },
+  { key: 'nama_sepeda', label: 'Sepeda' },
   { key: 'jenis', label: 'Jenis' },
   { key: 'status', label: 'Status' },
   { key: 'kondisi', label: 'Kondisi' },
@@ -155,22 +140,20 @@ const form = ref({ id_sepeda: '', nama_sepeda: '', jenis: '' })
 const statusOptions = ['Tersedia', 'Disewa', 'Tidak Tersedia']
 const kondisiOptions = ['Baik', 'Perlu Perawatan', 'Rusak']
 
-const {
-  showNotification,
-  notificationType,
-  notificationMessage,
-  displayNotification,
-  hideNotification,
-} = useNotification()
+const tone: Record<string, string> = {
+  Tersedia: 'bg-ok-bg text-ok',
+  Baik: 'bg-ok-bg text-ok',
+  Disewa: 'bg-ride-bg text-ride',
+  'Perlu Perawatan': 'bg-warn-bg text-warn',
+  'Tidak Tersedia': 'bg-stop-bg text-stop',
+  Rusak: 'bg-stop-bg text-stop',
+}
 
-const {
-  showConfirmDialog,
-  confirmTitle,
-  confirmMessage,
-  displayConfirmation,
-  confirm,
-  cancel,
-} = useConfirmation()
+const { showNotification, notificationType, notificationMessage, displayNotification, hideNotification } =
+  useNotification()
+
+const { showConfirmDialog, confirmTitle, confirmMessage, displayConfirmation, confirm, cancel } =
+  useConfirmation()
 
 const fetchBikes = async (query = search.value) => {
   search.value = query
@@ -179,7 +162,7 @@ const fetchBikes = async (query = search.value) => {
     const res = await getSepeda({ search: query || undefined })
     bikes.value = res.data || []
   } catch (e: any) {
-    displayNotification(e.response?.data?.message || 'Gagal memuat data sepeda', 'error')
+    displayNotification(e.response?.data?.message || 'Data sepeda gagal dimuat', 'error')
   } finally {
     loading.value = false
   }
@@ -198,17 +181,19 @@ const openEdit = (bike: any) => {
 }
 
 const saveForm = async () => {
-  if (!form.value.nama_sepeda) {
-    displayNotification('Nama sepeda wajib diisi', 'error')
+  if (!editing.value && !form.value.id_sepeda) {
+    displayNotification('Isi ID sepeda terlebih dulu', 'error')
     return
   }
-  if (!editing.value && !form.value.id_sepeda) {
-    displayNotification('ID sepeda wajib diisi', 'error')
+  if (!form.value.nama_sepeda) {
+    displayNotification('Isi nama sepeda terlebih dulu', 'error')
     return
   }
 
+  const isEdit = !!editing.value
+  saving.value = true
   try {
-    if (editing.value) {
+    if (isEdit) {
       await updateSepeda(editing.value.id_sepeda, {
         nama_sepeda: form.value.nama_sepeda,
         jenis: form.value.jenis,
@@ -222,23 +207,25 @@ const saveForm = async () => {
     }
     showForm.value = false
     await fetchBikes()
-    displayNotification(editing.value ? 'Sepeda berhasil diperbarui' : 'Sepeda berhasil ditambahkan', 'success')
+    displayNotification(isEdit ? 'Perubahan sepeda disimpan' : 'Sepeda ditambahkan', 'success')
   } catch (e: any) {
-    displayNotification(e.response?.data?.message || 'Gagal menyimpan data sepeda', 'error')
+    displayNotification(e.response?.data?.message || 'Data sepeda gagal disimpan', 'error')
+  } finally {
+    saving.value = false
   }
 }
 
 const remove = (bike: any) => {
   displayConfirmation(
-    'Hapus Sepeda',
-    `Apakah Anda yakin ingin menghapus sepeda <b>${bike.id_sepeda}</b>?`,
+    'Hapus sepeda?',
+    `<b>${bike.nama_sepeda}</b> (${bike.id_sepeda}) akan dihapus dari armada. Sepeda yang sudah punya riwayat sewa tidak bisa dihapus.`,
     async () => {
       try {
         await deleteSepeda(bike.id_sepeda)
         await fetchBikes()
-        displayNotification('Sepeda berhasil dihapus', 'success')
+        displayNotification('Sepeda dihapus', 'success')
       } catch (e: any) {
-        displayNotification(e.response?.data?.message || 'Gagal menghapus sepeda', 'error')
+        displayNotification(e.response?.data?.message || 'Sepeda gagal dihapus', 'error')
       }
     },
   )
@@ -249,9 +236,9 @@ const changeStatus = async (bike: any, event: Event) => {
   try {
     await updateStatusSepeda(bike.id_sepeda, status)
     await fetchBikes()
-    displayNotification('Status sepeda berhasil diperbarui', 'success')
+    displayNotification(`${bike.nama_sepeda} sekarang ${status.toLowerCase()}`, 'success')
   } catch (e: any) {
-    displayNotification(e.response?.data?.message || 'Gagal memperbarui status', 'error')
+    displayNotification(e.response?.data?.message || 'Status gagal diubah', 'error')
   }
 }
 
@@ -260,9 +247,9 @@ const changeKondisi = async (bike: any, event: Event) => {
   try {
     await updateKondisiSepeda(bike.id_sepeda, kondisi)
     await fetchBikes()
-    displayNotification('Kondisi sepeda berhasil diperbarui', 'success')
+    displayNotification(`Kondisi ${bike.nama_sepeda} diubah ke ${kondisi.toLowerCase()}`, 'success')
   } catch (e: any) {
-    displayNotification(e.response?.data?.message || 'Gagal memperbarui kondisi', 'error')
+    displayNotification(e.response?.data?.message || 'Kondisi gagal diubah', 'error')
   }
 }
 
@@ -270,71 +257,27 @@ onMounted(fetchBikes)
 </script>
 
 <style scoped>
-.admin-select {
+.pill-select {
   appearance: none;
-  width: 100%;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.75rem;
-  background-color: #fff;
-  padding: 0.5rem 2.25rem 0.5rem 0.75rem;
-  color: #334155;
+  height: 1.875rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 1.75rem 0 0.75rem;
   font-size: 0.8125rem;
   font-weight: 500;
-  outline: none;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s,
-    background-color 0.2s;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2317203a' opacity='.45'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1rem;
 }
 
-.admin-select:hover {
-  border-color: #a7f3d0;
-  background-color: #fafffd;
+.pill-select:hover {
+  filter: brightness(0.97);
 }
 
-.admin-select:focus {
-  border-color: #10b981;
-  box-shadow: 0 0 0 3px rgb(16 185 129 / 0.12);
-}
-
-.admin-select-icon {
-  position: absolute;
-  top: 50%;
-  right: 0.75rem;
-  width: 1rem;
-  height: 1rem;
-  color: #94a3b8;
-  pointer-events: none;
-  transform: translateY(-50%);
-}
-
-.action-icon {
-  display: inline-flex;
-  width: 2rem;
-  height: 2rem;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 0.625rem;
-  background: transparent;
-  color: #64748b;
-  transition:
-    background-color 0.15s,
-    color 0.15s,
-    transform 0.15s;
-}
-
-.action-icon:hover {
-  transform: translateY(-1px);
-}
-
-.action-icon-edit:hover {
-  background: #fffbeb;
-  color: #d97706;
-}
-
-.action-icon-delete:hover {
-  background: #fef2f2;
-  color: #dc2626;
+.pill-select option {
+  background: #fff;
+  color: var(--color-ink);
 }
 </style>
